@@ -92,6 +92,12 @@ cd ~/.config/opencode && npm install --no-audit --no-fund
 
 For npm distribution instead, publish this package and use `"opencode-free-models"` in `tui.json: plugin` — the `exports["./tui"]` entry above is already set.
 
+## For maintainers and AI agents
+
+- [`AGENTS.md`](AGENTS.md) contains repository-specific instructions and V1/V2 boundaries.
+- [`V2-PORT.md`](V2-PORT.md) records the V2 API assumptions and verification checklist.
+- [`llms.txt`](llms.txt) is a compact documentation index.
+
 ## Companion
 
 - `opencode-stats-for-nerds` (public, by imluckii) — token/context/cost/speed panel. Not included here; install separately.

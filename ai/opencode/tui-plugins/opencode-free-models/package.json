@@ -9,6 +9,9 @@
   "files": [
     "tui.tsx",
     "v2/",
+    "AGENTS.md",
+    "V2-PORT.md",
+    "llms.txt",
     "README.md",
     "LICENSE"
   ],

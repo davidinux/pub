@@ -1,0 +1,16 @@
+# opencode-free-models
+
+> OpenCode TUI sidebar plugin for task-aware free, OpenCode Go, and paid model
+> recommendations. The package keeps V1 and V2 implementations separate.
+
+## Start here
+
+- [Agent instructions](AGENTS.md): version boundaries, API facts, and checks
+- [README](README.md): features and install instructions
+- [V2 port notes](V2-PORT.md): V2 API migration, loading, and verification
+
+## Source
+
+- [V1 entrypoint](tui.tsx): published `@opencode-ai/plugin` implementation
+- [V2 entrypoint](v2/tui.tsx): native `@opencode/plugin` implementation
+- [Package metadata](package.json): exports and packed files
