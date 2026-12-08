@@ -24,6 +24,14 @@ The port has been exercised with OpenCode V2.4.6. Keep the installed
 - V2 `session.message.list()` returns flat message variants. Assistant data is
   under `type`, `tokens`, `model`, `time`, and `content`; user text is under
   `text`. The V1 `info.role` / `parts` assumptions are not valid for V2.
+- V2 session events use `data.sessionID`, not V1's `properties.sessionID`.
+  The port refreshes on `session.execution.started`, `session.usage.updated`,
+  and `session.idle`; there is no V2 `message.updated` /
+  `message.part.updated` event.
+- `ModelInfo.capabilities` does not expose reasoning in V2. The port reads the
+  runtime/catalog `capabilities.reasoning` marker when present, then falls back
+  to `compatibility.reasoningField` / `compatibility.requireReasoning`. Do not
+  infer reasoning from `variants`.
 
 ## Local V2 loading
 
@@ -34,12 +42,15 @@ Do not point the V2 config directly at the `.tsx` file: the local V2 resolver
 expects a directory entrypoint.
 
 The port uses OpenCode's provided OpenTUI runtime; do not install a second
-`@opentui/solid` or `@opentui/core` runtime just to load it.
+`@opentui/solid` or `@opentui/core` runtime just to load it. The package's
+`devDependencies` install the V2 SDK and OpenTUI packages only so
+`npm run typecheck` can resolve types; they are not bundled into the plugin.
 
 ## Model selection behavior
 
 The score combines capability and estimated cost; Free models are ordered by
-capability, while Go and Paid models use the combined score. OpenCode Go
+capability, while Go and Paid models sort by context tier (≥1M first) and then
+by combined score. `pickBest` uses the same tier-first rule. OpenCode Go
 monthly caps are a hand-maintained lookup in `GO_LIMITS`; update it when
 verified cap data changes. The Go upsell is shown when no Go models are
 available.
@@ -50,10 +61,13 @@ label.
 
 ## Verification checklist
 
-1. Confirm the V2 binary and `@opencode/plugin` versions match.
+1. Confirm the V2 binary and `@opencode/plugin` versions match. The package's
+   `devDependencies` pin the V2 SDK used by `npm run typecheck`; bump them with
+   the CLI.
 2. Confirm `cli.json` points at the local plugin directory (not the source
    file).
-3. Start V2 in a session and check the sidebar lists Free, Go, and Paid model
+3. Run `npm install && npm test && npm run typecheck` and `npm pack --dry-run`.
+4. Start V2 in a session and check the sidebar lists Free, Go, and Paid model
    categories as applicable.
-4. Confirm the model counts and prices against the active provider/model
+5. Confirm the model counts and prices against the active provider/model
    catalog before changing ranking rules.

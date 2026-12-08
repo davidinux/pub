@@ -23,12 +23,22 @@
   ],
   "author": "davidinux",
   "license": "MIT",
+  "scripts": {
+    "test": "node --import tsx --test test/*.test.ts",
+    "typecheck": "tsc --noEmit"
+  },
   "dependencies": {
     "@opencode-ai/plugin": "^1.14.33",
     "solid-js": "^1.9.12"
   },
   "devDependencies": {
-    "typescript": "^5.4.0"
+    "@opencode/plugin": "^2.4.6",
+    "@opencode/theme": "^2.4.6",
+    "@opentui/core": "^0.9.17",
+    "@opentui/solid": "^0.9.17",
+    "@types/node": "^22.13.9",
+    "tsx": "^4.20.0",
+    "typescript": "^5.8.2"
   },
   "private": false
 }

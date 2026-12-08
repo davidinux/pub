@@ -13,4 +13,6 @@
 
 - [V1 entrypoint](tui.tsx): published `@opencode-ai/plugin` implementation
 - [V2 entrypoint](v2/tui.tsx): native `@opencode/plugin` implementation
-- [Package metadata](package.json): exports and packed files
+- [Package metadata](package.json): exports, devDependencies, and packed files
+- [Typecheck config](tsconfig.json): covers both entrypoints (`npm run typecheck`)
+- [Logic tests](test/logic.test.ts): ranking and task-classification checks (`npm test`)

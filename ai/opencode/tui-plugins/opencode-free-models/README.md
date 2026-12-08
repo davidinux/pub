@@ -14,27 +14,31 @@ OpenCode TUI sidebar plugin that lists **free**, **Go** ($10/mo subscription), a
 │ ● mimo-v2.5  best Go                          │  blue = best Go (when Go connected)
 └──────────────────────────────────────────────┘
 
-▼ Free Models  7+5(anon)      [ranked by capability only]
+▼ Free Models  9
   1. nemotron-3-ultra-free ★ 92
      ctx 1M  kwn 2026-02  free ✓  (cap 92  eff 100)
   ...
-▼ Go Models  28               [ranked by cap 40% + cost 60%]
+▼ Go Models  28
   1. mimo-v2.5 ● 84
      ctx 262k  kwn 2024-12  Go $60/mo  (cap 42  eff 83)
-▼ Paid Models  90+            [ranked by cap 40% + cost 60%]
+▼ Paid Models  90
   1. deepseek-v4-flash ★ 87
      ctx 1M  kwn 2025-05  $0.14/$0.28/1M  (cap 92  eff 83)
 ```
 
-- **Live free detection** — reads `api.state.provider` `cost` (zero-cost → free). If Zen makes a free model paid, it moves to Paid automatically.
-- **Task-aware** — classifies your last prompt (`long context` / `speed` / `reasoning` / `code` / `general`) + current `ctxUsed` (>150k → long context) via `api.state.session.messages` / `api.state.part`. Updates on every `message.updated` / `session.idle`.
-- **Cost-aware ranking** — `combinedScore = capabilityScore × 0.4 + costScore × 0.6`. Free models ranked by capability only (all cost 0). Go and Paid ranked by combined score. This prevents expensive models (GPT 6 Luna at $0.20/$0.75) from being recommended over cheaper alternatives (DeepSeek V4 Flash at $0.14/$0.28, 4x more context) when both can do the job.
+Counts are live and reflect every entry in the section; the Free count includes
+the `zen-free/*` anonymous twins.
+
+- **Live free detection** — reads provider/model `cost` (zero-cost → free). If Zen makes a free model paid, it moves to Paid automatically.
+- **Task-aware** — classifies your last prompt (`long context` / `speed` / `reasoning` / `code` / `general`) + current context usage (>150k → long context) via the session messages. Updates on message/usage events and on idle (V1: `message.updated` / `message.part.updated`; V2: `session.execution.started` / `session.usage.updated` / `session.idle`).
+- **Cost-aware ranking** — `combinedScore = capabilityScore × 0.4 + costScore × 0.6`. Free models ranked by capability only (all cost 0). Go and Paid ranked by context tier, then combined score. This prevents expensive models (GPT 6 Luna at $0.20/$0.75) from being recommended over cheaper alternatives (DeepSeek V4 Flash at $0.14/$0.28, 4x more context) when both can do the job.
+- **Context tier first** — every list sorts models with ≥1M context before smaller-context models, and `pickBest` applies the same rule. A 1M-context model can therefore win over a cheaper model outside that tier; the gray "cheapest capable" badge surfaces the cheaper alternative.
 - **Cost scoring** — `costScore = 1/(1 + avgCostPer1M)`. Free = 1.0, Go (subscription) = 0.83, Paid $0.14 = 0.83, Paid $5.00 = 0.17, Paid $10.00 = 0.03.
-- **Per-tier picks** — `pickBest(task, list)`:
-  - `long context` → highest ctx (within 20% of max), then cheapest
-  - `speed` → `*flash*` (cheapest by combined score)
-  - `reasoning` → `reasoning:true` (cheapest by combined score)
-  - `code` → `*code*` (cheapest by combined score)
+- **Per-tier picks** — `pickBest(task, list)`, with the context tier applied first:
+  - `long context` → highest ctx (within 20% of max), then combined score
+  - `speed` → `*flash*`, then combined score
+  - `reasoning` → `reasoning:true`, then combined score
+  - `code` → `*code*`, then combined score
 - **Cheapest capable** — among models with capability ≥ 70% of bestOverall, picks the lowest-cost one. Shown as a separate gray badge only when it differs from best overall.
 - **Go tier** (`provider === "opencode-go"`, `$10/mo` sub) — own section with per-model monthly caps (`GO_LIMITS`: $60/$30/$15, post DeepSeek 4x promo). Before subscribing, shows `/connect → OpenCode Go ($10/mo) to unlock`.
 - **Dual free-tier access** — `zen-free/*` anon twins (score/ctx inherited from `opencode/*` twin, keyed sorts first on ties). When keyed free is rate-limited, switch to the anon twin.
@@ -94,6 +98,8 @@ For npm distribution instead, publish this package and use `"opencode-free-model
 
 ## For maintainers and AI agents
 
+- `npm install` then `npm test` and `npm run typecheck`; tests cover the pure ranking/task logic and the typecheck covers both entrypoints against the V1 and V2 plugin APIs.
+- `npm pack --dry-run` should include both `tui.tsx` and `v2/tui.tsx`.
 - [`AGENTS.md`](AGENTS.md) contains repository-specific instructions and V1/V2 boundaries.
 - [`V2-PORT.md`](V2-PORT.md) records the V2 API assumptions and verification checklist.
 - [`llms.txt`](llms.txt) is a compact documentation index.

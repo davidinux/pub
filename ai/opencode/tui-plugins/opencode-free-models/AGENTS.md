@@ -35,6 +35,9 @@ entrypoint for the version being changed.
 - Preserve the existing V1 `tui.tsx` API and package export.
 - Keep machine-specific paths, credentials, prompts, and provider secrets out
   of this repository.
+- Run `npm install`, `npm test`, and `npm run typecheck` before publishing;
+  `tsconfig.json` covers both entrypoints. The V2 SDK devDependencies must
+  match the V2 CLI.
 - Run `npm pack --dry-run` and confirm that both `tui.tsx` and `v2/tui.tsx` are
   included.
 - When changing V2 model or message handling, check the V2

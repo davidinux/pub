@@ -4,13 +4,17 @@ import { createSignal, Show, onCleanup, createMemo } from "solid-js"
 
 const PLUGIN_ID = "opencode-free-models"
 
-function fmtCtx(n: number): string {
+// OpenTUI's TextAttributes.BOLD. Kept inline so the plugin does not need a
+// runtime @opentui/core import; the host provides the renderer.
+const BOLD = 1
+
+export function fmtCtx(n: number): string {
   if (n >= 1_000_000) return (n / 1_000_000).toFixed(0) + "M"
   if (n >= 1_000) return (n / 1_000).toFixed(0) + "k"
   return String(n)
 }
 
-function fmtCost(cost: any): string {
+export function fmtCost(cost: any): string {
   if (!cost || typeof cost !== "object") return ""
   const inp = typeof cost.input === "number" ? cost.input : null
   const out = typeof cost.output === "number" ? cost.output : null
@@ -22,7 +26,7 @@ function fmtCost(cost: any): string {
   return `$${f(out!)}/1M out`
 }
 
-function isFree(model: any): boolean {
+export function isFree(model: any): boolean {
   const cost = model?.cost
   if (cost && typeof cost === "object") {
     const vals = [cost.input, cost.output, cost.cache_read, cost.cache_write].filter((v) => v !== undefined)
@@ -31,7 +35,7 @@ function isFree(model: any): boolean {
   return false
 }
 
-function scoreModel(model: any, provider: string): { score: number; costScore: number; combinedScore: number; knowledge: string; ctx: number } {
+export function scoreModel(model: any, provider: string): { score: number; costScore: number; combinedScore: number; knowledge: string; ctx: number } {
   const ctx = (model?.limit?.context as number) || 0
   let knowledgeMonths = 0
   const k = String(model?.knowledge || "")
@@ -68,7 +72,7 @@ function scoreModel(model: any, provider: string): { score: number; costScore: n
   }
 }
 
-type ModelEntry = { id: string; name: string; score: number; costScore: number; combinedScore: number; knowledge: string; ctx: number; reasoning: boolean; family: string; cost: any; provider: string; ctxTier: number }
+export type ModelEntry = { id: string; name: string; score: number; costScore: number; combinedScore: number; knowledge: string; ctx: number; reasoning: boolean; cost: any; provider: string; ctxTier: number }
 
 const GO_LIMITS: Record<string, number> = {
   "glm-5.3-flash": 60, "glm-5.2": 60, "glm-5.1": 60, "glm-5.3": 15,
@@ -101,12 +105,12 @@ function fmtGoLimit(m: ModelEntry): string {
 }
 
 function tierOf(m: ModelEntry): "free" | "go" | "paid" {
-  if ((m as any).provider === "opencode-go") return "go"
-  if ((m as any).provider === "zen-free") return "free"
+  if (m.provider === "opencode-go") return "go"
+  if (m.provider === "zen-free") return "free"
   return isFree(m) ? "free" : "paid"
 }
 
-function getTask(text: string, ctxUsed: number): string {
+export function getTask(text: string, ctxUsed: number): string {
   const t = text.toLowerCase()
   if (ctxUsed > 150_000 || /large|monorepo|many files|1m|context|entire repo|codebase/i.test(t)) return "long context"
   if (/fast|quick|small fix|typo|one.?line|trivial/i.test(t)) return "speed"
@@ -115,7 +119,7 @@ function getTask(text: string, ctxUsed: number): string {
   return "general"
 }
 
-function pickBest(task: string, list: ModelEntry[]): ModelEntry | null {
+export function pickBest(task: string, list: ModelEntry[]): ModelEntry | null {
   if (!list.length) return null
   const byTierThenCombined = (a: ModelEntry, b: ModelEntry) => a.ctxTier - b.ctxTier || b.combinedScore - a.combinedScore
   if (task === "long context") {
@@ -136,21 +140,6 @@ function pickBest(task: string, list: ModelEntry[]): ModelEntry | null {
     return (cand.length ? cand : list).sort(byTierThenCombined)[0]
   }
   return [...list].sort(byTierThenCombined)[0]
-}
-
-// Cheapest capable: among models with capability >= 70% of the best in the full list,
-// pick the one with the lowest per-1M cost (highest costScore). Returns null if
-// it's the same as bestOverall (no need to show a separate badge).
-function cheapestCapable(list: ModelEntry[], bestId: string | null): ModelEntry | null {
-  if (!list.length || !bestId) return null
-  const best = list.find((m) => m.id === bestId)
-  if (!best) return null
-  const threshold = best.score * 0.7
-  const capable = list.filter((m) => m.score >= threshold)
-  if (capable.length < 2) return null
-  const cheapest = [...capable].sort((a, b) => b.costScore - a.costScore)[0]
-  if (!cheapest || cheapest.id === bestId) return null
-  return cheapest
 }
 
 function FreeModelsView(props: { api: Parameters<TuiPlugin>[0]; sessionID: string }) {
@@ -177,16 +166,16 @@ function FreeModelsView(props: { api: Parameters<TuiPlugin>[0]; sessionID: strin
     for (const p of props.api.state.provider) {
       const models = (p as any).models
       if (!models || typeof models !== "object") continue
+      const provider = (p as any).id as string
       for (const [id, model] of Object.entries(models)) {
         const m: any = model
-        const s = scoreModel(m, (p as any).id)
+        const s = scoreModel(m, provider)
         list.push({
-          id: id.includes("/") ? id : `${(p as any).id}/${id}`,
+          id: id.includes("/") ? id : `${provider}/${id}`,
           name: typeof m?.name === "string" ? m.name : id,
           reasoning: Boolean(m?.reasoning),
-          family: String(m?.family || ""),
           cost: m?.cost,
-          provider: (p as any).id,
+          provider,
           score: s.score,
           costScore: s.costScore,
           combinedScore: s.combinedScore,
@@ -200,16 +189,16 @@ function FreeModelsView(props: { api: Parameters<TuiPlugin>[0]; sessionID: strin
   })
 
   const isFreeEntry = (m: ModelEntry) =>
-    ((m as any).provider === "opencode" && isFree(m)) || (m as any).provider === "zen-free"
+    (m.provider === "opencode" && isFree(m)) || m.provider === "zen-free"
 
   const enrichAnonTwins = (list: ModelEntry[]): ModelEntry[] => {
     const byId = new Map(list.map((m) => [m.id, m]))
     return list.map((m) => {
-      if ((m as any).provider !== "zen-free") return m
+      if (m.provider !== "zen-free") return m
       const base = m.id.includes("/") ? m.id.split("/").slice(1).join("/") : m.id
       const twin = byId.get(`opencode/${base}`) || byId.get(base)
       if (!twin) return m
-      return { ...m, score: twin.score, costScore: twin.costScore, combinedScore: twin.combinedScore, knowledge: twin.knowledge, ctx: twin.ctx, ctxTier: twin.ctxTier, reasoning: twin.reasoning, family: twin.family }
+      return { ...m, score: twin.score, costScore: twin.costScore, combinedScore: twin.combinedScore, knowledge: twin.knowledge, ctx: twin.ctx, ctxTier: twin.ctxTier, reasoning: twin.reasoning }
     })
   }
 
@@ -217,16 +206,16 @@ function FreeModelsView(props: { api: Parameters<TuiPlugin>[0]; sessionID: strin
   const freeModels = createMemo(() =>
     enrichAnonTwins(allModels())
       .filter(isFreeEntry)
-      .sort((a, b) => b.score - a.score || (((a as any).provider === "opencode" ? 0 : 1) - ((b as any).provider === "opencode" ? 0 : 1))),
+      .sort((a, b) => b.score - a.score || ((a.provider === "opencode" ? 0 : 1) - (b.provider === "opencode" ? 0 : 1))),
   )
   const goModels = createMemo(() =>
     allModels()
-      .filter((m) => (m as any).provider === "opencode-go")
+      .filter((m) => m.provider === "opencode-go")
       .sort((a, b) => a.ctxTier - b.ctxTier || b.combinedScore - a.combinedScore),
   )
   const paidModels = createMemo(() =>
     allModels()
-      .filter((m) => !isFreeEntry(m as ModelEntry) && (m as any).provider !== "opencode-go")
+      .filter((m) => !isFreeEntry(m) && m.provider !== "opencode-go")
       .sort((a, b) => a.ctxTier - b.ctxTier || b.combinedScore - a.combinedScore),
   )
 
@@ -250,14 +239,15 @@ function FreeModelsView(props: { api: Parameters<TuiPlugin>[0]; sessionID: strin
       const lastAssistant = [...msgs].reverse().find((m: any) => m.role === "assistant" && m.tokens)
       if (lastAssistant?.tokens) {
         const tk = lastAssistant.tokens
-        ctxUsed = (tk.input || 0) + (tk.output || 0) + (tk.reasoning || 0) + (tk.cache?.read || 0) + (tk.cache?.write || 0)
+        // `input` is the total prompt size and already includes cache reads and
+        // writes. Output/reasoning tokens are generated, not resident context.
+        ctxUsed = tk.input || 0
       }
     } catch {}
     return getTask(lastText, ctxUsed)
   })
 
   const bestFree = createMemo(() => pickBest(task(), freeModels()))
-  const bestPaid = createMemo(() => pickBest(task(), paidModels()))
   const bestGo = createMemo(() => pickBest(task(), goModels()))
   const bestOverall = createMemo(() =>
     pickBest(task(), [...freeModels(), ...goModels(), ...paidModels()].sort((a, b) => a.ctxTier - b.ctxTier || b.combinedScore - a.combinedScore)),
@@ -296,7 +286,7 @@ function FreeModelsView(props: { api: Parameters<TuiPlugin>[0]; sessionID: strin
               <box flexDirection="column">
                 <box flexDirection="row">
                   <text style={{ fg: isBest ? color : (colorByScore ? scoreColor(m) : t().textMuted) }}>{L + (i + 1) + "."}</text>
-                  <text style={{ fg: isBest ? color : (colorByScore ? scoreColor(m) : t().text), fontWeight: isBest ? "bold" : undefined }}>
+                  <text style={{ fg: isBest ? color : (colorByScore ? scoreColor(m) : t().text), attributes: isBest ? BOLD : undefined }}>
                     {" " + m.id + (isBest ? " ★" : "")}
                   </text>
                   <text style={{ fg: t().textMuted }}>{" " + Math.round(m.combinedScore * 100)}</text>
@@ -342,7 +332,7 @@ function FreeModelsView(props: { api: Parameters<TuiPlugin>[0]; sessionID: strin
               <box flexDirection="column" borderStyle="single" borderColor={t().success as any}>
                 <box flexDirection="row">
                   <text style={{ fg: t().success }}>{"  ★ "}</text>
-                  <text style={{ fg: t().success, fontWeight: "bold" }}>{best().id}</text>
+                  <text style={{ fg: t().success, attributes: BOLD }}>{best().id}</text>
                   <text style={{ fg: t().textMuted }}>{"  best"}</text>
                 </box>
                 <text style={{ fg: t().textMuted }}>{L + "task: " + task() + " — ctx " + fmtCtx(best().ctx) + "  kwn " + best().knowledge}</text>
@@ -353,7 +343,7 @@ function FreeModelsView(props: { api: Parameters<TuiPlugin>[0]; sessionID: strin
                   <box flexDirection="column" borderStyle="single" borderColor={t().warning as any}>
                     <box flexDirection="row">
                       <text style={{ fg: t().warning }}>{"  ◆ "}</text>
-                      <text style={{ fg: t().warning, fontWeight: "bold" }}>{f().id}</text>
+                      <text style={{ fg: t().warning, attributes: BOLD }}>{f().id}</text>
                       <text style={{ fg: t().textMuted }}>{"  best free"}</text>
                     </box>
                     <text style={{ fg: t().textMuted }}>{L + "ctx " + fmtCtx(f().ctx) + "  kwn " + f().knowledge + "  free ✓"}</text>
@@ -365,7 +355,7 @@ function FreeModelsView(props: { api: Parameters<TuiPlugin>[0]; sessionID: strin
                   <box flexDirection="column" borderStyle="single" borderColor={t().info as any}>
                     <box flexDirection="row">
                       <text style={{ fg: t().info }}>{"  ● "}</text>
-                      <text style={{ fg: t().info, fontWeight: "bold" }}>{g().id}</text>
+                      <text style={{ fg: t().info, attributes: BOLD }}>{g().id}</text>
                       <text style={{ fg: t().textMuted }}>{"  best Go"}</text>
                     </box>
                     <text style={{ fg: t().textMuted }}>{L + "ctx " + fmtCtx(g().ctx) + "  kwn " + g().knowledge + "  " + fmtGoLimit(g())}</text>
@@ -377,7 +367,7 @@ function FreeModelsView(props: { api: Parameters<TuiPlugin>[0]; sessionID: strin
                   <box flexDirection="column" borderStyle="single" borderColor={t().textMuted as any}>
                     <box flexDirection="row">
                       <text style={{ fg: t().textMuted }}>{"  ◇ "}</text>
-                      <text style={{ fg: t().textMuted, fontWeight: "bold" }}>{c().id}</text>
+                      <text style={{ fg: t().textMuted, attributes: BOLD }}>{c().id}</text>
                       <text style={{ fg: t().textMuted }}>{"  cheapest capable"}</text>
                     </box>
                     <text style={{ fg: t().textMuted }}>{L + "ctx " + fmtCtx(c().ctx) + "  kwn " + c().knowledge + "  " + (isFree(c()) ? "free ✓" : fmtCost(c().cost))}</text>
@@ -392,18 +382,12 @@ function FreeModelsView(props: { api: Parameters<TuiPlugin>[0]; sessionID: strin
       {/* Free models — ranked by capability (all free, cost doesn't differentiate) */}
       <box flexDirection="row" gap={1} onMouseDown={() => setCollapsedFree((c) => !c)}>
         <text style={{ fg: t().textMuted }}>{collapsedFree() ? "\u25B6" : "\u25BC"}</text>
-        <text style={{ fg: t().text, fontWeight: "bold" }}>Free Models</text>
+        <text style={{ fg: t().text, attributes: BOLD }}>Free Models</text>
         <text style={{ fg: t().textMuted }}>{freeModels().length}</text>
       </box>
       {renderList(
         freeModels(),
-        (() => {
-          const free = bestFree()
-          const overall = bestOverall()
-          if (!free) return null
-          if (overall && isFree(overall) && overall.id === free.id) return free.id
-          return free.id
-        })(),
+        bestFree()?.id ?? null,
         (() => {
           const overall = bestOverall()
           const free = bestFree()
@@ -417,7 +401,7 @@ function FreeModelsView(props: { api: Parameters<TuiPlugin>[0]; sessionID: strin
       {/* Go models ($10/mo subscription) */}
       <box flexDirection="row" gap={1} onMouseDown={() => setCollapsedGo((c) => !c)}>
         <text style={{ fg: t().textMuted }}>{collapsedGo() ? "\u25B6" : "\u25BC"}</text>
-        <text style={{ fg: t().text, fontWeight: "bold" }}>Go Models</text>
+        <text style={{ fg: t().text, attributes: BOLD }}>Go Models</text>
         <text style={{ fg: t().textMuted }}>{goModels().length}</text>
       </box>
       <Show when={!collapsedGo()}>
@@ -430,12 +414,7 @@ function FreeModelsView(props: { api: Parameters<TuiPlugin>[0]; sessionID: strin
       </Show>
       {renderList(
         goModels(),
-        (() => {
-          const go = bestGo()
-          const overall = bestOverall()
-          if (!go) return null
-          return go.id
-        })(),
+        bestGo()?.id ?? null,
         (() => {
           const overall = bestOverall()
           const go = bestGo()
@@ -450,14 +429,14 @@ function FreeModelsView(props: { api: Parameters<TuiPlugin>[0]; sessionID: strin
       {/* Paid models */}
       <box flexDirection="row" gap={1} onMouseDown={() => setCollapsedPaid((c) => !c)}>
         <text style={{ fg: t().textMuted }}>{collapsedPaid() ? "\u25B6" : "\u25BC"}</text>
-        <text style={{ fg: t().text, fontWeight: "bold" }}>Paid Models</text>
+        <text style={{ fg: t().text, attributes: BOLD }}>Paid Models</text>
         <text style={{ fg: t().textMuted }}>{paidModels().length}</text>
       </box>
       {renderList(
         paidModels(),
         (() => {
           const overall = bestOverall()
-          if (overall && !isFree(overall) && (overall as any).provider !== "opencode-go") return overall.id
+          if (overall && !isFree(overall) && overall.provider !== "opencode-go") return overall.id
           return null
         })(),
         t().success,
