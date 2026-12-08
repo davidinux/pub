@@ -3,6 +3,9 @@
 This package contains two deliberately separate OpenCode TUI plugin
 implementations. Read this file before changing plugin code.
 
+For orientation, read `README.md` next, then `V2-PORT.md`, then inspect the
+entrypoint for the version being changed.
+
 ## Keep V1 and V2 separate
 
 - `tui.tsx` is the published V1 entrypoint. `package.json` exports it as
