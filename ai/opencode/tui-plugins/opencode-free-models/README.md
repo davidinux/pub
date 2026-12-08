@@ -39,6 +39,33 @@ OpenCode TUI sidebar plugin that lists **free**, **Go** ($10/mo subscription), a
 - **Go tier** (`provider === "opencode-go"`, `$10/mo` sub) — own section with per-model monthly caps (`GO_LIMITS`: $60/$30/$15, post DeepSeek 4x promo). Before subscribing, shows `/connect → OpenCode Go ($10/mo) to unlock`.
 - **Dual free-tier access** — `zen-free/*` anon twins (score/ctx inherited from `opencode/*` twin, keyed sorts first on ties). When keyed free is rate-limited, switch to the anon twin.
 
+## OpenCode V2
+
+The published `tui.tsx` and `exports["./tui"]` remain the V1 plugin. The native V2 port is kept separately at
+[`v2/tui.tsx`](v2/tui.tsx), so using it does not break V1 consumers.
+
+For V2, copy the V2 entrypoint into its own plugin directory:
+
+```bash
+mkdir -p ~/.config/opencode/plugins-v2/free-models
+cp v2/tui.tsx ~/.config/opencode/plugins-v2/free-models/tui.tsx
+```
+
+Add that **directory** as a `plugins` entry in `~/.config/opencode/cli.json`:
+
+```json
+{
+  "$schema": "https://opencode.ai/v2/cli.json",
+  "plugins": [
+    "file:///absolute/path/to/.config/opencode/plugins-v2/free-models"
+  ]
+}
+```
+
+Use an absolute `file://` URL to the directory, not directly to `tui.tsx`. The V2 entrypoint imports
+`@opencode/plugin/tui`; install the `@opencode/plugin` version matching the V2 binary in
+`~/.config/opencode/package.json`. V2 provides its own OpenTUI runtime.
+
 ## Install (private, `file://` workaround)
 
 opencode 1.17.10–1.18.x has a known bug where npm-spec TUI plugins fail to render `sidebar_content` (#33884, #34050) — the plugin loads an isolated `@opentui/solid`. The reliable fix is a `file://` path outside `node_modules` (which runs through the Solid transform and is bridged to the host renderer).
