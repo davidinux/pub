@@ -3,6 +3,7 @@ import test from "node:test"
 import {
   fmtCost,
   fmtCtx,
+  getContextUsage,
   getTask,
   isFree,
   pickBest,
@@ -11,6 +12,8 @@ import {
 } from "../tui.tsx"
 import {
   isFree as isFreeV2,
+  getContextUsage as getContextUsageV2,
+  getTask as getTaskV2,
   isReasoningModel,
   modelCost,
   scoreModel as scoreModelV2,
@@ -77,6 +80,21 @@ test("getTask classifies context pressure and prompt intent", () => {
   assert.equal(getTask("prove this algorithm", 0), "reasoning")
   assert.equal(getTask("implement a function", 0), "code")
   assert.equal(getTask("hello", 0), "general")
+})
+
+test("context usage includes output, reasoning, and cache tokens", () => {
+  const usage = {
+    input: 30_000,
+    output: 2_000,
+    reasoning: 1_000,
+    cache: { read: 120_000, write: 1_000 },
+  }
+  const total = 154_000
+
+  assert.equal(getContextUsage(usage), total)
+  assert.equal(getContextUsageV2(usage), total)
+  assert.equal(getTask("continue", getContextUsage(usage)), "long context")
+  assert.equal(getTaskV2("continue", getContextUsageV2(usage)), "long context")
 })
 
 test("pickBest applies the task filters before ranking", () => {

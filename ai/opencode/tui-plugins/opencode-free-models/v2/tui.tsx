@@ -159,6 +159,14 @@ export function getTask(text: string, ctxUsed: number): string {
   return "general"
 }
 
+export function getContextUsage(tokens: any): number {
+  return (tokens?.input || 0) +
+    (tokens?.output || 0) +
+    (tokens?.reasoning || 0) +
+    (tokens?.cache?.read || 0) +
+    (tokens?.cache?.write || 0)
+}
+
 export function pickBest(task: string, list: ModelEntry[]): ModelEntry | null {
   if (!list.length) return null
   const byTierThenCombined = (a: ModelEntry, b: ModelEntry) => a.ctxTier - b.ctxTier || b.combinedScore - a.combinedScore
@@ -329,9 +337,7 @@ function FreeModelsView(props: { sessionID: string }) {
       const tokens = lastAssistant?.tokens ?? lastAssistant?.info?.tokens
       if (tokens) {
         const tk = tokens
-        // `input` is the total prompt size and already includes cache reads and
-        // writes. Output/reasoning tokens are generated, not resident context.
-        ctxUsed = tk.input || 0
+        ctxUsed = getContextUsage(tk)
       }
     } catch {}
     return getTask(lastText, ctxUsed)
