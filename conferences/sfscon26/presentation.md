@@ -45,7 +45,6 @@ Can we develop an AI toolkit and infrastructure that delivers the right compromi
 - **→** The real question: **who sees your prompts, and who controls the weights?**
 
 ---
-
 layout: two-cols
 ---
 

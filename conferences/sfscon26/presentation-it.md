@@ -45,7 +45,6 @@ SFSCON 2026 - Bolzano
 - **→** La vera domanda: **chi può vedere i prompt e chi controlla i pesi?**
 
 ---
-
 layout: two-cols
 ---
 
